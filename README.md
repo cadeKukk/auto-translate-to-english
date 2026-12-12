@@ -43,7 +43,7 @@ Text added after the page loads, on the bundled test page. Each click adds a par
 | --- | --- |
 | Text in the page, including buttons and links | Form fields: typed text, placeholders, dropdown options, `<input type="submit">` labels |
 | `alt` text and `title` tooltips | The page title in the browser tab, and `aria-label` |
-| Labels inside inline SVG, such as charts | `<code>`, `<pre>`, `<kbd>`, `<samp>`, `<var>` and `<time>` |
+| Labels inside inline SVG, such as charts | `<code>`, `<pre>`, `<kbd>`, `<samp>`, `<var>`, `<time>` and MathML |
 | Web components with an open shadow root | Text the visitor can edit (`contenteditable`) |
 | Frames that load an `http`, `https` or `file` page | Frames written inline with `srcdoc` |
 | Text added while the page is open | Anything marked `translate="no"` or `class="notranslate"` |
@@ -107,10 +107,6 @@ There is no account, API key or analytics.
 ## Known issues
 
 **Text in images is not translated at the moment.** In Chrome 158 the Tesseract worker fails to start: the offscreen page logs `Failed to execute 'importScripts' on 'WorkerGlobalScope': The script at 'chrome-extension://…/vendor/worker.min.js' failed to load`, and the image is left as it was. Page text is not affected. Reproduced on the bundled test page on 2026-11-23.
-
-**Turning the extension off and on again on an English page.** After the switch goes off and back on, foreign text added to that page later is not translated until the page is reloaded.
-
-**Stylesheets inside inline SVG.** A `<style>` inside an inline `<svg>` is treated as page text. If its class names or comments aren't in English they get translated too, and the drawing can lose its styling.
 
 ## Image translation notes
 
