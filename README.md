@@ -4,7 +4,7 @@ A Chrome extension that detects the language of a webpage and replaces its text 
 
 ![The bundled test page before (left: French, German, Spanish and Japanese) and after the extension runs (right: all English; the code sample and the translate="no" line stay as they were)](docs/screenshots/before-after.png)
 
-The bundled [test page](test.html) before and after the extension loads, captured in Chrome 156 on 2026-11-04. The English paragraph, the code sample and the line marked `translate="no"` are left alone, and so is the input's placeholder. The page also has [an image fixture](test-image.png) for OCR translation; it isn't repainted at the moment (see [Known issue](#known-issue)), so it isn't shown here.
+The bundled [test page](test.html) before and after the extension loads, captured in Chrome 156 on 2026-11-04. The English paragraph, the code sample and the line marked `translate="no"` are left alone, and so is the input's placeholder. The page also has [an image fixture](test-image.png) for OCR translation; it isn't repainted at the moment (see [Known issues](#known-issues)), so it isn't shown here.
 
 ## How it works
 
@@ -27,11 +27,28 @@ flowchart LR
 - **Automatic language detection** — uses Chrome's built-in detector to identify the page language, plus per-segment detection so mixed-language pages are handled correctly.
 - **In-place replacement** — text is swapped directly in the page's own elements, so layout, styling, and interactivity are untouched.
 - **Dynamic content support** — new text added by infinite scroll, single-page apps, chat feeds, etc. is translated as it appears.
-- **Smart skipping** — pages already in English are left alone, as are code blocks, inputs, URLs, numbers, and elements marked `translate="no"` / `.notranslate`.
+- **Smart skipping** — pages already in English are left alone, as are code blocks, inputs, URLs, numbers, and elements marked `translate="no"` / `.notranslate` (full list [below](#what-gets-translated)).
 - **Show original** — flip back to the untranslated page at any time from the popup.
 - **Per-site control** — disable translation globally or for specific sites.
 - **No API key required** — uses Google's public web translation endpoint, with caching to minimize requests.
 - **Text in images** — recognizes text inside images with on-device OCR (Tesseract), translates it, and repaints the image with English text over the original (Google Lens-style). Toggleable in the popup.
+
+![Clicking the test page's button three times: a French, a German and a Spanish paragraph appear and each turns into English a moment later, then all the text is switched to the original and back](docs/screenshots/live-content.gif)
+
+Text added after the page loads, on the bundled test page. Each click adds a paragraph in French, German or Spanish, and the extension replaces it. At the end the page is switched to the original text and back, as the popup's **Show original** button does. Recorded at normal speed in headless Chrome on 2026-12-12.
+
+## What gets translated
+
+| Translated | Left as it is |
+| --- | --- |
+| Text in the page, including buttons and links | Form fields: typed text, placeholders, dropdown options, `<input type="submit">` labels |
+| `alt` text and `title` tooltips | The page title in the browser tab, and `aria-label` |
+| Labels inside inline SVG, such as charts | `<code>`, `<pre>`, `<kbd>`, `<samp>`, `<var>` and `<time>` |
+| Web components with an open shadow root | Text the visitor can edit (`contenteditable`) |
+| Frames that load an `http`, `https` or `file` page | Frames written inline with `srcdoc` |
+| Text added while the page is open | Anything marked `translate="no"` or `class="notranslate"` |
+
+If Chrome is sure the page is English, only text in other scripts (Japanese, Russian, Arabic and so on) is translated, so a French sentence on an English page stays French.
 
 ## Installation
 
@@ -50,7 +67,7 @@ Click the extension icon to:
 - See the detected language and how many text segments were translated.
 - Toggle auto-translate globally or for the current site.
 - Switch between the translation and the original text.
-- Force a re-translation.
+- Look for text that was missed (**Translate again**). Text that is already translated isn't sent a second time.
 
 <img src="docs/screenshots/popup.png" width="300" alt="The extension popup on the test page: a green dot with Translated from Spanish and 8 text segments replaced, three switches (Auto-translate, Enable on this site: localhost, Translate text in images), and the buttons Show original and Translate again">
 
@@ -87,9 +104,13 @@ There is no account, API key or analytics.
 | `activeTab` | Access to the tab the popup is opened on |
 | `offscreen` | Open the hidden page that runs Tesseract (a service worker can't host it) |
 
-## Known issue
+## Known issues
 
-Text in images is not translated at the moment. In Chrome 158 the Tesseract worker fails to start: the offscreen page logs `Failed to execute 'importScripts' on 'WorkerGlobalScope': The script at 'chrome-extension://…/vendor/worker.min.js' failed to load`, and the image is left as it was. Page text is not affected. Reproduced on the bundled test page on 2026-11-23.
+**Text in images is not translated at the moment.** In Chrome 158 the Tesseract worker fails to start: the offscreen page logs `Failed to execute 'importScripts' on 'WorkerGlobalScope': The script at 'chrome-extension://…/vendor/worker.min.js' failed to load`, and the image is left as it was. Page text is not affected. Reproduced on the bundled test page on 2026-11-23.
+
+**Turning the extension off and on again on an English page.** After the switch goes off and back on, foreign text added to that page later is not translated until the page is reloaded.
+
+**Stylesheets inside inline SVG.** A `<style>` inside an inline `<svg>` is treated as page text. If its class names or comments aren't in English they get translated too, and the drawing can lose its styling.
 
 ## Image translation notes
 
