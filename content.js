@@ -259,6 +259,7 @@
         requeueItem(item);
         continue;
       }
+      failedKeys.delete(item.kind === "text" ? item.node : item.el);
 
       // If the source is already English (or translation is identical), leave it.
       const detected = (result.lang || "und").toLowerCase();
@@ -351,11 +352,15 @@
     startObserver();
 
     try {
-      const detection = await detectPageLanguage();
-      state.detectedLang = detection.lang;
-      // Advisory only: used to filter obviously-English segments, never to
-      // skip the page outright (mixed-language pages would be missed).
-      state.pageLikelyEnglish = detection.lang === "en" && detection.reliable;
+      // Once text has been replaced the page reads as English, so detecting
+      // again would hide whatever was missed. Keep the first answer.
+      if (state.translatedCount === 0) {
+        const detection = await detectPageLanguage();
+        state.detectedLang = detection.lang;
+        // Advisory only: used to filter obviously-English segments, never to
+        // skip the page outright (mixed-language pages would be missed).
+        state.pageLikelyEnglish = detection.lang === "en" && detection.reliable;
+      }
 
       state.status = "translating";
       // Images register after detection so OCR knows which language to expect.
@@ -381,6 +386,8 @@
 
   const retryCounts = new WeakMap();
   const MAX_RETRIES = 3;
+  // Text nodes and elements whose last translation request failed.
+  const failedKeys = new Set();
 
   const OBSERVER_CONFIG = { childList: true, subtree: true, characterData: true };
 
@@ -392,7 +399,11 @@
   // Put a failed item back in the queue with backoff, up to MAX_RETRIES.
   function requeueItem(item) {
     const key = item.kind === "text" ? item.node : item.el;
-    if (!key.isConnected) return;
+    if (!key.isConnected) {
+      failedKeys.delete(key);
+      return;
+    }
+    failedKeys.add(key);
     const tries = (retryCounts.get(key) || 0) + 1;
     if (tries > MAX_RETRIES) return;
     retryCounts.set(key, tries);
@@ -400,6 +411,23 @@
     else processedAttrs.delete(item.el);
     pendingRoots.add(key);
     scheduleFlush(1200 * tries);
+  }
+
+  // Make items that ran out of retries eligible again.
+  function resetFailedItems() {
+    for (const key of failedKeys) {
+      retryCounts.delete(key);
+      processedTextNodes.delete(key);
+      processedAttrs.delete(key);
+    }
+    failedKeys.clear();
+  }
+
+  // Every request so far has failed, so "done" or "english" would be wrong.
+  function nothingGotThrough() {
+    if (state.translatedCount > 0) return false;
+    if (state.status !== "done" && state.status !== "english") return false;
+    return [...failedKeys].some((key) => key.isConnected);
   }
 
   function ensureObserver() {
@@ -470,21 +498,25 @@
   function onScroll() {
     if (!state.enabled || state.siteDisabled || state.showingOriginal) return;
     if (scrollTimer) return;
-    scrollTimer = setTimeout(async () => {
+    scrollTimer = setTimeout(() => {
       scrollTimer = null;
-      if (rescanning || !document.body) return;
-      rescanning = true;
-      try {
-        registerImages(document.body);
-        const items = gatherItems(document.body);
-        if (items.length > 0) {
-          await translateItems(items);
-          if (state.status === "english" && state.translatedCount > 0) state.status = "done";
-        }
-      } finally {
-        rescanning = false;
-      }
+      rescanPage();
     }, 500);
+  }
+
+  async function rescanPage() {
+    if (rescanning || !document.body) return;
+    rescanning = true;
+    try {
+      registerImages(document.body);
+      const items = gatherItems(document.body);
+      if (items.length > 0) {
+        await translateItems(items);
+        if (state.status === "english" && state.translatedCount > 0) state.status = "done";
+      }
+    } finally {
+      rescanning = false;
+    }
   }
 
   async function flushPending() {
@@ -834,15 +866,21 @@
           detectedLang: state.detectedLang,
           translatedCount: state.translatedCount,
           imagesTranslated: state.imagesTranslated,
-          status: state.status,
+          status: nothingGotThrough() ? "error" : state.status,
         });
         break;
       case "toggleOriginal":
-        if (state.showingOriginal) showTranslated();
-        else showOriginal();
+        if (state.showingOriginal) {
+          showTranslated();
+          // Text added while the original was showing hasn't been seen yet.
+          rescanPage();
+        } else {
+          showOriginal();
+        }
         sendResponse({ showingOriginal: state.showingOriginal });
         break;
       case "retranslate":
+        resetFailedItems();
         runFullTranslation().then(() => sendResponse({ ok: true }));
         return true;
     }

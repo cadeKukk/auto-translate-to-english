@@ -117,10 +117,6 @@ There is no account, API key or analytics.
 
 ## Known issues
 
-**Failed translations aren't reported or recovered.** If the translation endpoint can't be reached, the popup says "Nothing needed translating". Each piece of text is retried three times; after that it stays in the original language until the page is reloaded, even if you press **Translate again**.
-
-**Text added while the original is showing.** It isn't translated when you switch back with **Show translation**. Scrolling the page picks it up.
-
 **Text in images is not translated at the moment.** In Chrome 158 the Tesseract worker fails to start: the offscreen page logs `Failed to execute 'importScripts' on 'WorkerGlobalScope': The script at 'chrome-extension://…/vendor/worker.min.js' failed to load`, and the image is left as it was. Page text is not affected. Reproduced on the bundled test page on 2026-11-23.
 
 **Turning the extension off and on again on an English page.** After the switch goes off and back on, foreign text added to that page later is not translated until the page is reloaded.
