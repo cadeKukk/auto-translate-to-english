@@ -60,10 +60,13 @@
   // writes apart from the page's framework updating text.
   const selfWrites = new WeakMap();
 
+  // Compared in upper case: elements inside inline SVG and MathML report
+  // lower-case tag names. SVG itself isn't listed, so chart labels are
+  // translated, but a <style> inside one is left alone.
   const SKIP_TAGS = new Set([
     "SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "CODE", "PRE", "KBD", "SAMP",
     "TEXTAREA", "INPUT", "SELECT", "OPTION", "IFRAME", "OBJECT", "EMBED",
-    "CANVAS", "SVG", "MATH", "TIME", "VAR",
+    "CANVAS", "MATH", "TIME", "VAR",
   ]);
 
   const ATTR_TARGETS = [
@@ -92,7 +95,7 @@
 
   function isSkippableElement(el) {
     if (!el || el.nodeType !== Node.ELEMENT_NODE) return false;
-    if (SKIP_TAGS.has(el.tagName)) return true;
+    if (SKIP_TAGS.has(el.tagName.toUpperCase())) return true;
     if (el.isContentEditable) return true;
     if (el.getAttribute && el.getAttribute("translate") === "no") return true;
     if (el.classList && el.classList.contains("notranslate")) return true;
@@ -816,7 +819,9 @@
       showOriginal();
       state.status = "disabled";
     } else if (shouldStart) {
-      if (records.length > 0) showTranslated();
+      // Also clears showingOriginal when there is nothing to swap back;
+      // otherwise text added later would be ignored until a reload.
+      showTranslated();
       state.status = "done";
       runFullTranslation();
     }
